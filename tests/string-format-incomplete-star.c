@@ -38,10 +38,10 @@ static void g_free(void *p, void *info) {
 }
 static void *g_realloc(void *p, CFIndex size, CFOptionFlags hint, void *info) {
     int i = g_find(p);
-    if (i < 0 && size < GUARD_MIN) return realloc(p, size);
+    if (i < 0) return realloc(p, size);
     void *n = g_alloc(size, hint, info);
     if (p) {
-        size_t old = i < 0 ? 0 : blocks[i].size;
+        size_t old = blocks[i].size;
         memcpy(n, p, old < (size_t)size ? old : (size_t)size);
         g_free(p, info);
     }
