@@ -1237,7 +1237,7 @@ SINGLETON_RR()
     if (data == nil) {
         // 3852 is NSPropertyListWriteInvalidError, which FoundationErrors.h does not declare yet
         if (error != NULL) {
-            *error = [NSError errorWithDomain:NSCocoaErrorDomain code:3852 userInfo:nil];
+            *error = [(id)CFErrorCreate(kCFAllocatorDefault, kCFErrorDomainCocoa, 3852, NULL) autorelease];
         }
         return NO;
     }
@@ -1753,8 +1753,8 @@ SINGLETON_RR()
 + (instancetype)arrayWithContentsOfURL:(NSURL *)url error:(NSError**)error
 {
     NSArray* tmp = [self arrayWithContentsOfURL:url];
-    if (tmp == nil) {
-        *error = [NSError errorWithDomain:@"NSArrayErrorDomain" code:-1 userInfo:nil];
+    if (tmp == nil && error != NULL) {
+        *error = [(id)CFErrorCreate(kCFAllocatorDefault, CFSTR("NSArrayErrorDomain"), -1, NULL) autorelease];
     }
     return tmp;
 }

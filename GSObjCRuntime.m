@@ -2009,7 +2009,12 @@ GSAutoreleasedBuffer(unsigned size)
 const char *
 GSLastErrorStr(long error_id)
 {
-  return [[[NSError _last] localizedDescription] cString];
+  Class cls = objc_getClass("NSError");
+  if (!cls) return NULL;
+  id last = ((id (*)(id, SEL))objc_msgSend)((id)cls, sel_getUid("_last"));
+  if (!last) return NULL;
+  id desc = ((id (*)(id, SEL))objc_msgSend)(last, sel_getUid("localizedDescription"));
+  return desc ? ((const char *(*)(id, SEL))objc_msgSend)(desc, sel_getUid("cString")) : NULL;
 }
 
 

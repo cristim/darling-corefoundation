@@ -491,6 +491,7 @@ CF_EXPORT void _CFSetSetCapacity(CFMutableSetRef set, CFIndex cap);
 
 CF_EXPORT void CFCharacterSetCompact(CFMutableCharacterSetRef theSet);
 CF_EXPORT void CFCharacterSetFast(CFMutableCharacterSetRef theSet);
+CF_EXPORT Boolean __CFCharacterSetIsMutable(CFCharacterSetRef cset);
 
 CF_EXPORT const void *_CFArrayCheckAndGetValueAtIndex(CFArrayRef array, CFIndex idx);
 CF_EXPORT void _CFArrayReplaceValues(CFMutableArrayRef array, CFRange range, const void **newValues, CFIndex newCount);

@@ -542,8 +542,8 @@ SINGLETON_RR()
     // TODO: we should actually pass along any error we get to the user so they have more info
     // this is just a quick and dirty implementation
     NSDictionary* tmp = [self dictionaryWithContentsOfURL:url];
-    if (tmp == nil) {
-        *error = [NSError errorWithDomain:@"NSDictionaryErrorDomain" code:-1 userInfo:nil];
+    if (tmp == nil && error != NULL) {
+        *error = [(id)CFErrorCreate(kCFAllocatorDefault, CFSTR("NSDictionaryErrorDomain"), -1, NULL) autorelease];
     }
     return tmp;
 }
@@ -765,8 +765,8 @@ SINGLETON_RR()
 - (id)initWithContentsOfURL:(NSURL *)url error:(NSError **)error
 {
     NSDictionary* tmp = [self initWithContentsOfURL:url];
-    if (tmp == nil) {
-        *error = [NSError errorWithDomain:@"NSDictionaryErrorDomain" code:-1 userInfo:nil];
+    if (tmp == nil && error != NULL) {
+        *error = [(id)CFErrorCreate(kCFAllocatorDefault, CFSTR("NSDictionaryErrorDomain"), -1, NULL) autorelease];
     }
     return tmp;
 }
@@ -1026,7 +1026,7 @@ static NSString *_getDescription(id obj, id locale, int level)
     if (data == nil) {
         // 3852 is NSPropertyListWriteInvalidError, which FoundationErrors.h does not declare yet
         if (error != NULL) {
-            *error = [NSError errorWithDomain:NSCocoaErrorDomain code:3852 userInfo:nil];
+            *error = [(id)CFErrorCreate(kCFAllocatorDefault, kCFErrorDomainCocoa, 3852, NULL) autorelease];
         }
         return NO;
     }

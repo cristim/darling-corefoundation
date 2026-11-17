@@ -139,12 +139,10 @@ set(cf_sources
 	NSDate.m
 	NSDictionary.m
 	NSEnumerator.m
-	NSError.m
 	NSException.m
 	NSFastEnumerationEnumerator.m
 	NSForwarding.m
 	NSGenericDeallocHandler.m
-	NSCharacterSet.m
 	NSInputStream.m
 	NSInvocation.m
 	NSInvoke-x86.S
@@ -158,7 +156,6 @@ set(cf_sources
 	NSOrderedSet.m
 	NSOutputStream.m
 	NSPort.m
-	NSPropertyList.m
 	NSRunLoop.m
 	NSSet.m
 	NSSharedKeyDictionary.m
