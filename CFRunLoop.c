@@ -1503,6 +1503,13 @@ CFRunLoopRef CFRunLoopGetCurrent(void) {
     return _CFRunLoopGet0(pthread_self());
 }
 
+// Private: whether rl is the run loop of the calling thread. Unlike CFRunLoopGetCurrent() it does not create a run loop for a
+// thread that has none (then the answer is false).
+Boolean _CFRunLoopIsCurrent(CFRunLoopRef rl) {
+    if (rl == NULL) return false;
+    return rl == _CFRunLoopGet0b(pthread_self());
+}
+
 CFStringRef CFRunLoopCopyCurrentMode(CFRunLoopRef rl) {
     CHECK_FOR_FORK();
     CFStringRef result = NULL;
