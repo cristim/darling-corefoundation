@@ -59,6 +59,17 @@ int main(void)
 		time.hour = 24;
 		CHECK(![time isValidDateInCalendar:greg], "hour 24 is not valid");
 
+		NSDateComponents *nano = ymd(2024, 5, 6);
+		nano.hour = 12; nano.minute = 30; nano.second = 59; nano.nanosecond = 999999999;
+		CHECK([nano isValidDateInCalendar:greg], "a valid date with nanosecond 999999999 is valid (no carry into the second)");
+		nano.nanosecond = 123456789;
+		CHECK([nano isValidDateInCalendar:greg], "a valid date with a nanosecond that a double cannot hold is valid");
+		nano.nanosecond = 1000000000;
+		CHECK(![nano isValidDateInCalendar:greg], "nanosecond 10^9 is not valid");
+		nano.nanosecond = -1;
+		CHECK(![nano isValidDateInCalendar:greg], "a negative nanosecond is not valid");
+		// QUIRK (inference, see NSDateComponents.m): no component set is valid
+		CHECK([[[[NSDateComponents alloc] init] autorelease] isValidDateInCalendar:greg], "empty components are valid (QUIRK, inference)");
 		CHECK(![ymd(2024, 2, 29) isValidDateInCalendar:nil], "a nil calendar gives NO");
 		NSDateComponents *noCal = ymd(2024, 2, 29);
 		CHECK(!noCal.validDate, "isValidDate is NO without a calendar");
