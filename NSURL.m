@@ -1466,6 +1466,44 @@ Boolean CFURLCopyResourcePropertyForKey(CFURLRef url, CFStringRef key, void *pro
     return !failed;
 }
 
+// QUIRK: _CFURLCopyResourcePropertyForKeyFromCache is not in Apple's public SDK. Its contract comes from an open-source
+// declaration only: swift-corelibs-foundation's CFURLPriv.h:638-648 (Apache-2.0, as shipped in the Swift 6.3.3 toolchain,
+// usr/lib/swift/CoreFoundation/CFURLPriv.h): like CFURLCopyResourcePropertyForKey but it never causes I/O; when the
+// value is cached, or cached as not available, it returns true and the value (NULL for not available), otherwise false.
+// This CoreFoundation's cache is the URL's resource dictionary (computed values and temporary values); the value is
+// returned under the Copy rule, like CFURLCopyResourcePropertyForKey's.
+// Test: tests/url-copy-resource-property-from-cache.c
+Boolean _CFURLCopyResourcePropertyForKeyFromCache(CFURLRef url, CFStringRef key, void *cfTypeRefValue)
+{
+    if (cfTypeRefValue != NULL)
+    {
+        *(CFTypeRef *)cfTypeRefValue = NULL;
+    }
+    if (url == NULL || key == NULL)
+    {
+        return false;
+    }
+
+    CFMutableDictionaryRef resourceInfo = CFURLResourceInfo(url);
+    const void *value = NULL;
+    Boolean cached;
+
+    pthread_mutex_lock(&resInfoLock);
+    cached = CFDictionaryGetValueIfPresent(resourceInfo, key, &value);
+    if (!cached)
+    {
+        CFDictionaryRef temporary = (CFDictionaryRef)CFDictionaryGetValue(resourceInfo, CFURLTemporaryValuesKey);
+        cached = temporary != NULL && CFDictionaryGetValueIfPresent(temporary, key, &value);
+    }
+    if (cached && value != NULL && cfTypeRefValue != NULL)
+    {
+        *(CFTypeRef *)cfTypeRefValue = CFRetain(value);
+    }
+    CFRelease(resourceInfo);
+    pthread_mutex_unlock(&resInfoLock);
+    return cached;
+}
+
 CFDictionaryRef CFURLCopyResourcePropertiesForKeys(CFURLRef url, CFArrayRef keys, CFErrorRef *error)
 {
     CFDictionaryRef props = NULL;
