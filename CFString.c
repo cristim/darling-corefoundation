@@ -1605,6 +1605,20 @@ CFStringRef  CFStringCreateWithBytes(CFAllocatorRef alloc, const uint8_t *bytes,
     return __CFStringCreateImmutableFunnel3(alloc, bytes, numBytes, encoding, externalFormat, true, false, false, false, ALLOCATORSFREEFUNC, 0);
 }
 
+// QUIRK: _CFStringCreateTaggedPointerString is not in Apple's public SDK. Its contract comes from open-source
+// declarations only: swift-corelibs-foundation's CFString_Private.h:14 (Apache-2.0, as shipped in the Swift 6.3.3
+// toolchain, usr/lib/swift/CoreFoundation/CFString_Private.h) declares it
+// `CFStringRef _Nullable _CFStringCreateTaggedPointerString(const uint8_t *bytes, CFIndex numBytes)`, and its caller in
+// swift-foundation (swift-6.3.3-RELEASE, Sources/FoundationEssentials/String/String+Bridging.swift:229) treats NULL as
+// "no such string, take the general path". The Swift runtime calls it when it bridges a String to NSString. This
+// CoreFoundation has no tagged-pointer strings, so it returns an ordinary immutable string of the UTF-8 bytes, owned by
+// the caller (Create rule), or NULL when the bytes are not valid UTF-8.
+// Test: tests/string-create-tagged-pointer-string.c
+CFStringRef _CFStringCreateTaggedPointerString(const uint8_t *bytes, CFIndex numBytes) {
+    if (numBytes < 0 || (bytes == NULL && numBytes != 0)) return NULL;
+    return CFStringCreateWithBytes(kCFAllocatorSystemDefault, bytes, numBytes, kCFStringEncodingUTF8, false);
+}
+
 CFStringRef  _CFStringCreateWithBytesNoCopy(CFAllocatorRef alloc, const uint8_t *bytes, CFIndex numBytes, CFStringEncoding encoding, Boolean externalFormat, CFAllocatorRef contentsDeallocator) {
     return __CFStringCreateImmutableFunnel3(alloc, bytes, numBytes, encoding, externalFormat, true, false, false, true, contentsDeallocator, 0);
 }

@@ -355,6 +355,8 @@ CF_EXPORT const CFStringRef _kCFStringFormatMetadataSpecifierRangeLengthInFormat
 CF_EXPORT const CFStringRef _kCFStringFormatMetadataReplacementRangeLocationKey;
 CF_EXPORT const CFStringRef _kCFStringFormatMetadataReplacementRangeLengthKey;
 CF_EXPORT const CFStringRef _kCFStringFormatMetadataArgumentObjectKey;
+// A new immutable string of the UTF-8 bytes, or NULL (see the QUIRK note at the definition in CFString.c)
+CF_EXPORT CFStringRef _CFStringCreateTaggedPointerString(const uint8_t *bytes, CFIndex numBytes);
 CF_EXPORT CFStringRef _CFStringCreateWithFormatAndArgumentsReturningMetadata(CFAllocatorRef alloc, CFStringRef (*copyDescFunc)(void *, const void *loc), CFStringRef (*contextDescFunc)(void *, const void *, const void *, bool, bool *), CFDictionaryRef formatOptions, CFDictionaryRef formatConfiguration, CFStringRef format, CFArrayRef *outMetadata, va_list arguments);
 
 /* For NSString (and NSAttributedString) usage, mutate with isMutable check
