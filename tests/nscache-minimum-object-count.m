@@ -1,5 +1,5 @@
-// QUIRK test (inference tier) for -[NSCache setMinimumObjectCount:] (see the QUIRK note in NSCache.m): trimming by the count
-// limit never leaves fewer objects than the minimum; with the default minimum 0 the count limit alone applies. MRC.
+// QUIRK test (inference tier) for -[NSCache setMinimumObjectCount:] (see the QUIRK note in NSCache.m): the value is stored and
+// read back, and trimming by the count limit is unchanged by it. MRC.
 #import <Foundation/Foundation.h>
 #include <stdio.h>
 #define printf(...) fprintf(stderr, __VA_ARGS__)
@@ -31,10 +31,13 @@ int main(void) {
 
         [c setMinimumObjectCount:5];
         CHECK([c minimumObjectCount] == 5, "minimum stored");
+        [c setMinimumObjectCount:0];
+        CHECK([c minimumObjectCount] == 0, "minimum reset");
+        [c setMinimumObjectCount:5];
+        // stored only: trimming by the count limit is unchanged
         for (int i = 0; i < 10; i++) [c setObject:[NSString stringWithFormat:@"v%d", i] forKey:@(i)];
         int with = present(c, 10);
-        CHECK(with >= 5, "minimum 5: only %d objects remain", with);
-        CHECK(with <= 10, "count");
+        CHECK(with <= 2, "trimming is unchanged by the stored minimum: %d objects remain with countLimit 2", with);
         [c release];
     }
     printf("%s fails=%d\n", fails ? "FAILED" : "PASSED", fails);

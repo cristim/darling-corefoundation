@@ -604,18 +604,19 @@ CF_INLINE Boolean _CFIsCFObject(const void *obj) {
 	// but we'd still like to return 1 for __NSCF types
 	Class cls = object_getClass((id)obj);
 	if (cls == __CFConstantStringClassReferencePtr) return 1;
-	// QUIRK: a constant string compiled into a cache-served image carries the class object of that image, a different
-	// object from ours with the same name; CF's own string functions must treat it as the CF constant string it is
-	// (messaging it for a private selector of this library's NSString fails). Observed in a guest: a cache library calling
-	// CFStringGetCString on its CFSTR constants raised "unrecognized selector _getCString:maxLength:encoding:".
-	// Evidence tier: black-box observation in this project's guest (our own test program). Scope: constant strings only.
-	// Test: tests/cache-constant-string-getcstring.m
-	if (_CFIsConstantStringClassByName(cls)) return 1;
 
 	uint32_t cfinfo = *(uint32_t *)&(((CFRuntimeBase *)obj)->_cfinfo);
 	CFTypeID typeID = (cfinfo >> 8) & 0x03FF;
-
-	return typeID < __CFRuntimeClassTableSize && cls == (Class)__CFRuntimeObjCClassTable[typeID];
+	if (typeID >= __CFRuntimeClassTableSize) return 0;
+	if (cls == (Class)__CFRuntimeObjCClassTable[typeID]) return 1;
+	// QUIRK: a constant string compiled into a cache-served image carries the class object of that image, a different
+	// object from ours with the same name (two CoreFoundations are bound in one process); CF's own string functions must
+	// treat it as the CF constant string it is (messaging it for a private selector of this library's NSString fails).
+	// Observed in a guest: a cache library calling CFStringGetCString on its CFSTR constants raised "unrecognized selector
+	// _getCString:maxLength:encoding:". Evidence tier: black-box observation of the app launch in this project's guest.
+	// Scope: constant strings only, so only string-typed objects pay for the name comparison (CFString's TypeID is 7, see
+	// CFRuntime.c). Test: tests/cache-constant-string-getcstring.m
+	return typeID == 7 && _CFIsConstantStringClassByName(cls);
 }
 
 #define CF_IS_OBJC(typeID, obj) (!_CFIsCFObject(obj))

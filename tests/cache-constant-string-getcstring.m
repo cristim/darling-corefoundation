@@ -1,7 +1,8 @@
 // mg-product-type.m: calling the shared-cache MobileGestalt product-type query from a plain program must not raise. The
 // library compiles its own CFSTR constants (class object from its own image) and passes them to CFStringGetCString; every CF
-// string function must treat such a constant string as the CF string it is. Before the fix: NSInvalidArgumentException
-// "-[__NSCFConstantString _getCString:maxLength:encoding:]: unrecognized selector". MRC.
+// string function must treat such a constant string as the CF string it is. Smoke test only: in a plain program this passes
+// without the fix too; the failing case (NSInvalidArgumentException "-[__NSCFConstantString _getCString:maxLength:encoding:]:
+// unrecognized selector") is the app launch path, where two CoreFoundations are bound in one process. MRC.
 #import <Foundation/Foundation.h>
 #include <dlfcn.h>
 #include <stdio.h>

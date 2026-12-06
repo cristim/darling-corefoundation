@@ -36,6 +36,7 @@
 @end
 
 // The one shared empty immutable ordered set; see the QUIRK note at its creation.
+CF_PRIVATE
 @interface __NSOrderedSetEmptyShared : __NSOrderedSetI
 @end
 

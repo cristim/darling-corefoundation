@@ -10,7 +10,7 @@
 #define printf(...) fprintf(stderr, __VA_ARGS__)
 #include <objc/runtime.h>
 
-extern id __NSArray0__, __NSDictionary0__;   // exported by CoreFoundation (CFInternal.h:577-578)
+extern id __NSArray0__, __NSDictionary0__;   // exported by CoreFoundation (CFRuntime.c)
 extern struct { void *isa; } __NSArray0__struct, __NSDictionary0__struct;
 
 static int fails;

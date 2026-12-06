@@ -778,7 +778,7 @@ SINGLETON_RR()
                 // references) cannot free a shared object. Not in the public documentation; evidence tier: inference, the
                 // sibling NSConstantArray singletons of this library (NSConstantCollections.m) behave this way and
                 // clients treat every empty array alike. Test: tests/empty-collections-never-deallocated.m ([NSArray array] and the other
-                // ways to obtain an empty array survive 100000 extra releases in a pool).
+                // ways to obtain an empty array survive thousands of extra releases).
                 __NSArrayI0 = [__NSArrayEmptyShared __new:nil :0 :0];
             });
             return (__NSPlaceholderArray *)[__NSArrayI0 retain];

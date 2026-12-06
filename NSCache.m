@@ -157,26 +157,28 @@
 
 // QUIRK (inference tier, owner decision 2026-12-05 for evident private selectors): -setMinimumObjectCount: is not in any
 // public declaration. The only evidence is the selector name, from the run-time exception "unrecognized selector
-// -[NSCache setMinimumObjectCount:]" that a cache-served UI framework raised against this class. Read from the name as: trimming
-// by the count or cost limit never leaves fewer than this many objects in the cache. It maps onto the trimming this class
-// already has; 0 (the default) changes nothing. The value is kept as an associated object so that the class layout, which the
-// public header fixes, does not change. Test: tests/nscache-minimum-object-count.m
+// -[NSCache setMinimumObjectCount:]" that a cache-served UI framework raised against this class. Its effect on trimming is
+// not known, so the value is only stored and read back (trimming ignores it); the caller that needs more than that has to
+// say what it needs. Kept as an associated object so that the class layout, which the public header fixes, does not change.
+// Test: tests/nscache-minimum-object-count.m
 static const char kNSCacheMinimumObjectCountKey;
 
 - (void)setMinimumObjectCount:(NSUInteger)count
 {
     SInt64 value = (SInt64)count;
     CFNumberRef number = CFNumberCreate(kCFAllocatorDefault, kCFNumberSInt64Type, &value);
-    objc_setAssociatedObject(self, &kNSCacheMinimumObjectCountKey, (id)number, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(self, &kNSCacheMinimumObjectCountKey, (id)number, OBJC_ASSOCIATION_RETAIN);
     CFRelease(number);
 }
 
 - (NSUInteger)minimumObjectCount
 {
-    CFNumberRef number = (CFNumberRef)objc_getAssociatedObject(self, &kNSCacheMinimumObjectCountKey);
+    CFNumberRef number = (CFNumberRef)[objc_getAssociatedObject(self, &kNSCacheMinimumObjectCountKey) retain];
     SInt64 value = 0;
-    if (number != NULL)
+    if (number != NULL) {
         CFNumberGetValue(number, kCFNumberSInt64Type, &value);
+        CFRelease(number);
+    }
     return (NSUInteger)value;
 }
 
@@ -272,16 +274,9 @@ void didReceiveMemoryWarning (CFNotificationCenterRef center, void * observer, C
         costToRemove = _currentCost - _costLimit;
     }
     
-    NSUInteger minimumCount = [self minimumObjectCount];
-
     for(int i = 0; i < count; i++)
     {
         _NSCacheObject *cacheObject = caches[i];
-
-        if (minimumCount != 0 && count - [keysToRemove count] <= minimumCount)
-        {
-            break;
-        }
 
         if (countToRemove > 0)
         {
