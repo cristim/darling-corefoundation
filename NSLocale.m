@@ -13,6 +13,10 @@
 #import <Foundation/NSCoder.h>
 #import <Foundation/NSException.h>
 #import <Foundation/NSString.h>
+#import <CoreFoundation/CFBundle.h>
+#import <CoreFoundation/CFLocale.h>
+#import <CoreFoundation/CFLogUtilities.h>
+#import <dispatch/dispatch.h>
 #import "NSObjectInternal.h"
 #import "ForFoundationOnly.h"
 
@@ -120,6 +124,30 @@ NSString *const NSLocaleVariantCodeKey = @"kCFLocaleVariantCodeKey";
 + (NSArray *)preferredLanguages
 {
     return [(NSArray *)CFLocaleCopyPreferredLanguages() autorelease];
+}
+
+// QUIRK (private selector, inference tier): the name is observed at run time, the behaviour is inferred from the public API.
+// The most preferred entry of `available` for the preferred-language list, as CFBundleCopyLocalizationsForPreferences ranks them
+// (the same ranking +[NSBundle preferredLocalizationsFromArray:forPreferences:] returns); nil preferences mean the user's languages;
+// nil when `available` is empty. forUsage: and options: have no public meaning: they are accepted as opaque pointer-sized values
+// (their raw values are logged once so a later run can refine this).
++ (NSString *)mostPreferredLanguageOf:(NSArray *)available withPreferredLanguages:(NSArray *)preferred forUsage:(NSUInteger)usage options:(NSUInteger)options
+{
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        CFLog(kCFLogLevelWarning, CFSTR("NSLocale mostPreferredLanguageOf:withPreferredLanguages:forUsage:options: usage=0x%lx options=0x%lx"), (unsigned long)usage, (unsigned long)options);
+    });
+    if ([available count] == 0) {
+        return nil;
+    }
+    CFArrayRef languages = preferred ? (CFArrayRef)[preferred retain] : CFLocaleCopyPreferredLanguages();
+    CFArrayRef ranked = CFBundleCopyLocalizationsForPreferences((CFArrayRef)available, languages);
+    CFRelease(languages);
+    NSString *best = [(NSArray *)ranked count] > 0 ? [[(NSArray *)ranked objectAtIndex:0] retain] : nil;
+    if (ranked) {
+        CFRelease(ranked);
+    }
+    return [best autorelease];
 }
 
 + (NSArray *)commonISOCurrencyCodes
