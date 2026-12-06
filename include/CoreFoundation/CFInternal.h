@@ -589,6 +589,11 @@ _Pragma("clang diagnostic pop")
 
 #include <objc/objc-internal.h>
 
+CF_INLINE Boolean _CFIsConstantStringClassByName(Class cls) {
+	const char *name = class_getName(cls);
+	return name != NULL && strcmp(name, "__NSCFConstantString") == 0;
+}
+
 CF_INLINE Boolean _CFIsCFObject(const void *obj) {
 #ifdef OBJC_HAVE_TAGGED_POINTERS
 	if (_objc_taggedPointersEnabled() && _objc_isTaggedPointer(obj)) return 0;
@@ -599,6 +604,13 @@ CF_INLINE Boolean _CFIsCFObject(const void *obj) {
 	// but we'd still like to return 1 for __NSCF types
 	Class cls = object_getClass((id)obj);
 	if (cls == __CFConstantStringClassReferencePtr) return 1;
+	// QUIRK: a constant string compiled into a cache-served image carries the class object of that image, a different
+	// object from ours with the same name; CF's own string functions must treat it as the CF constant string it is
+	// (messaging it for a private selector of this library's NSString fails). Observed in a guest: a cache library calling
+	// CFStringGetCString on its CFSTR constants raised "unrecognized selector _getCString:maxLength:encoding:".
+	// Evidence tier: black-box observation in this project's guest (our own test program). Scope: constant strings only.
+	// Test: tests/cache-constant-string-getcstring.m
+	if (_CFIsConstantStringClassByName(cls)) return 1;
 
 	uint32_t cfinfo = *(uint32_t *)&(((CFRuntimeBase *)obj)->_cfinfo);
 	CFTypeID typeID = (cfinfo >> 8) & 0x03FF;
