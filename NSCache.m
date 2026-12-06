@@ -173,12 +173,11 @@ static const char kNSCacheMinimumObjectCountKey;
 
 - (NSUInteger)minimumObjectCount
 {
-    CFNumberRef number = (CFNumberRef)[objc_getAssociatedObject(self, &kNSCacheMinimumObjectCountKey) retain];
+    // the atomic association getter returns the number retained and autoreleased
+    CFNumberRef number = (CFNumberRef)objc_getAssociatedObject(self, &kNSCacheMinimumObjectCountKey);
     SInt64 value = 0;
-    if (number != NULL) {
+    if (number != NULL)
         CFNumberGetValue(number, kCFNumberSInt64Type, &value);
-        CFRelease(number);
-    }
     return (NSUInteger)value;
 }
 
