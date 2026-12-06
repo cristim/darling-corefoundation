@@ -35,6 +35,10 @@
 + (id)__new:(const id *)addr :(NSUInteger)count :(BOOL)tbd;
 @end
 
+// The one shared empty immutable ordered set; see the QUIRK note at its creation.
+@interface __NSOrderedSetEmptyShared : __NSOrderedSetI
+@end
+
 @interface __NSOrderedSetM : NSMutableOrderedSet
 {
     NSUInteger _used;
@@ -3120,7 +3124,10 @@ static __NSPlaceholderOrderedSet *mutablePlaceholder = nil;
             static __NSOrderedSetI *__NSOrderedSetI0 = nil;
             static dispatch_once_t once = 0L;
             dispatch_once(&once, ^{
-                __NSOrderedSetI0 = [__NSOrderedSetI __new:NULL :0 :NO];
+                // QUIRK: the shared empty ordered set is never deallocated (retain/release/autorelease do nothing, the
+                // retain count is NSUIntegerMax), like the shared empty array in NSArray.m; same evidence (inference
+                // tier) and same test (tests/empty-collections-never-deallocated.m).
+                __NSOrderedSetI0 = [__NSOrderedSetEmptyShared __new:NULL :0 :NO];
             });
             return (__NSPlaceholderOrderedSet *)[__NSOrderedSetI0 retain];
         }
@@ -3460,6 +3467,12 @@ SINGLETON_RR()
 {
     return _used;
 }
+
+@end
+
+@implementation __NSOrderedSetEmptyShared
+
+SINGLETON_RR()
 
 @end
 
