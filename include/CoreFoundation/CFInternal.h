@@ -111,6 +111,11 @@ CF_EXTERN_C_BEGIN
 
 #include <CoreFoundation/ForFoundationOnly.h>
 
+// Typed allocation (public documentation, macOS 15): the type descriptor is a 64-bit value chosen by the caller.
+typedef uint64_t CFAllocatorTypeID;
+CF_EXPORT void *CFAllocatorAllocateTyped(CFAllocatorRef allocator, CFIndex size, CFAllocatorTypeID descriptor, CFOptionFlags hint);
+CF_EXPORT void *CFAllocatorReallocateTyped(CFAllocatorRef allocator, void *ptr, CFIndex newsize, CFAllocatorTypeID descriptor, CFOptionFlags hint);
+
 CF_EXPORT const char *_CFProcessName(void);
 CF_EXPORT CFStringRef _CFProcessNameString(void);
 CF_PRIVATE CFStringRef _CFPreferencesCurrentApplicationName(void);

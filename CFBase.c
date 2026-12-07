@@ -720,6 +720,19 @@ void CFAllocatorDeallocate(CFAllocatorRef allocator, void *ptr) {
     }
 }
 
+// The typed allocation entry points of the public documentation (CFAllocatorAllocateTyped and
+// CFAllocatorReallocateTyped, macOS 15): the same as CFAllocatorAllocate and CFAllocatorReallocate plus a type
+// descriptor, a hint for allocators that segregate memory by type. The allocator callbacks of this CoreFoundation
+// have no descriptor parameter, so the descriptor is not used and every allocator behaves as for the untyped call.
+// The declarations are in CFInternal.h because the public header comes from swift-corelibs-foundation, which has none.
+void *CFAllocatorAllocateTyped(CFAllocatorRef allocator, CFIndex size, CFAllocatorTypeID descriptor, CFOptionFlags hint) {
+    return CFAllocatorAllocate(allocator, size, hint);
+}
+
+void *CFAllocatorReallocateTyped(CFAllocatorRef allocator, void *ptr, CFIndex newsize, CFAllocatorTypeID descriptor, CFOptionFlags hint) {
+    return CFAllocatorReallocate(allocator, ptr, newsize, hint);
+}
+
 CFIndex CFAllocatorGetPreferredSizeForSize(CFAllocatorRef allocator, CFIndex size, CFOptionFlags hint) {
     CFAllocatorPreferredSizeCallBack prefFunc;
     CFIndex newsize = 0;
