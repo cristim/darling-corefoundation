@@ -19,12 +19,15 @@
 
 /*
  * _CFRunLoopIsCurrent (private CoreFoundation SPI): true only for the run loop of the calling thread, false for NULL, for the
- * run loop of another thread and for a thread's own loop seen from another thread.
+ * run loop of another thread and for a thread's own loop seen from another thread. CFRunLoopTimerSetNextFireDate on a timer that
+ * belongs to another thread's run loop wakes that loop without creating a run loop for the calling thread (it used
+ * CFRunLoopGetCurrent, which creates one).
  */
 #import <Foundation/Foundation.h>
 #include <pthread.h>
 
 extern Boolean _CFRunLoopIsCurrent(CFRunLoopRef rl);
+extern CFRunLoopRef _CFRunLoopGet0b(pthread_t t);
 
 static int failures;
 #define CHECK(cond, ...) do { if (cond) printf("PASS "); else { printf("FAIL "); failures++; } printf(__VA_ARGS__); printf("\n"); } while (0)
@@ -40,6 +43,16 @@ static void *worker(void *arg)
 	return NULL;
 }
 
+static CFRunLoopTimerRef sharedTimer;
+static CFRunLoopRef workerLoopAfterTimer;
+
+static void *timerWorker(void *arg)
+{
+	CFRunLoopTimerSetNextFireDate(sharedTimer, CFAbsoluteTimeGetCurrent() + 1000);
+	workerLoopAfterTimer = _CFRunLoopGet0b(pthread_self());
+	return NULL;
+}
+
 int main(void)
 {
 	@autoreleasepool {
@@ -51,6 +64,12 @@ int main(void)
 		CHECK(workerSeesOwn, "a worker sees its own loop as current");
 		CHECK(!workerSeesMain, "a worker does not see the main loop as current");
 		CHECK(!_CFRunLoopIsCurrent(workerLoop), "the main thread does not see a worker's loop as current");
+		sharedTimer = CFRunLoopTimerCreateWithHandler(NULL, CFAbsoluteTimeGetCurrent() + 1000, 0, 0, 0, ^(CFRunLoopTimerRef t) {});
+		CFRunLoopAddTimer(CFRunLoopGetCurrent(), sharedTimer, kCFRunLoopDefaultMode);
+		pthread_t t2;
+		pthread_create(&t2, NULL, timerWorker, NULL);
+		pthread_join(t2, NULL);
+		CHECK(workerLoopAfterTimer == NULL, "re-arming another loop's timer creates no run loop for the calling thread");
 	}
 	printf("%s\n", failures ? "FAILED" : "PASS: _CFRunLoopIsCurrent");
 	return failures != 0;

@@ -3241,7 +3241,7 @@ void CFRunLoopAddTimer(CFRunLoopRef rl, CFRunLoopTimerRef rlt, CFStringRef modeN
             if (!_CFExecutableLinkedOnOrAfter(CFSystemVersionLion)) {
                 // Normally we don't do this on behalf of clients, but for
                 // backwards compatibility due to the change in timer handling...
-                if (rl != CFRunLoopGetCurrent()) CFRunLoopWakeUp(rl);
+                if (!_CFRunLoopIsCurrent(rl)) CFRunLoopWakeUp(rl);
             }
 	}
         if (NULL != rlm) {
@@ -3900,7 +3900,7 @@ void CFRunLoopTimerSetNextFireDate(CFRunLoopTimerRef rlt, CFAbsoluteTime fireDat
         // (which may be costly) for the caller, just in case.
         // (And useful for binary compatibility with older
         // code used to the older timer implementation.)
-        if (rl != CFRunLoopGetCurrent()) CFRunLoopWakeUp(rl);
+        if (!_CFRunLoopIsCurrent(rl)) CFRunLoopWakeUp(rl);
         CFRelease(rl);
      } else {
         __CFRunLoopTimerFireTSRLock();

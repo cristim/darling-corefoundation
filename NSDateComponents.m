@@ -494,11 +494,20 @@ enum { DayOfYearUnit = (1 << 16) };
 }
 
 // Whether the set components name a real date in the calendar: converting them to a date and back must give the same values
-// (31 April or 30 February come back as the following month). The time zone of the receiver is used when it is set. The day of
-// year is not compared, as the calendar cannot report it. A nil calendar gives NO.
+// (31 April or 30 February come back as the following month). The time zone of the receiver is used when it is set. A nil calendar
+// gives NO. The day of year is not compared, as the calendar cannot report it. The nanosecond is checked on its own (0 up to 10^9)
+// and left out of the round trip, since an NSDate keeps only a double and could not return it exactly or could carry it into the
+// second field.
+// QUIRK: an object with no component set gives YES, because nothing it holds contradicts the calendar. The public documentation
+// does not say. Evidence tier: inference. Test: tests/nsdatecomponents-validity.m (empty components).
 - (BOOL)isValidDateInCalendar:(NSCalendar *)calendar
 {
     if (calendar == nil)
+    {
+        return NO;
+    }
+    NSInteger nanosecond = [self nanosecond];
+    if (nanosecond != NSDateComponentUndefined && (nanosecond < 0 || nanosecond >= 1000000000))
     {
         return NO;
     }
@@ -511,14 +520,10 @@ enum { DayOfYearUnit = (1 << 16) };
     NSDateComponents *input = [[self copy] autorelease];
     [input setCalendar:nil];
     [input setTimeZone:nil];
-    NSDate *date = [work dateFromComponents:input];
-    if (date == nil)
-    {
-        return NO;
-    }
+    [input setNanosecond:NSDateComponentUndefined];
     NSCalendarUnit units[] = {
         NSCalendarUnitEra, NSCalendarUnitYear, NSCalendarUnitMonth, NSCalendarUnitDay, NSCalendarUnitHour, NSCalendarUnitMinute,
-        NSCalendarUnitSecond, NSCalendarUnitNanosecond, NSCalendarUnitWeekday, NSCalendarUnitWeekdayOrdinal, NSCalendarUnitQuarter,
+        NSCalendarUnitSecond, NSCalendarUnitWeekday, NSCalendarUnitWeekdayOrdinal, NSCalendarUnitQuarter,
         NSCalendarUnitWeekOfMonth, NSCalendarUnitWeekOfYear, NSCalendarUnitYearForWeekOfYear,
     };
     NSCalendarUnit set = 0;
@@ -532,6 +537,11 @@ enum { DayOfYearUnit = (1 << 16) };
     if (set == 0)
     {
         return YES;
+    }
+    NSDate *date = [work dateFromComponents:input];
+    if (date == nil)
+    {
+        return NO;
     }
     NSDateComponents *back = [work components:set fromDate:date];
     for (size_t i = 0; i < sizeof(units) / sizeof(units[0]); i++)
