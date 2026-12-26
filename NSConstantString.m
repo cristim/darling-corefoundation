@@ -26,4 +26,9 @@ SINGLETON_RR()
     return cls == objc_lookUpClass("NSString");
 }
 
+- (BOOL)isNSCFConstantString__
+{
+    return YES;
+}
+
 @end

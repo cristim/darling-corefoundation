@@ -2845,6 +2845,10 @@ static void CFURLReturnError(CFErrorRef cfError, NSError **error)
 
 @dynamic dataRepresentation; // implemented in Foundation's NSURL category, built on CFURLCreateData
 
+- (BOOL)isNSURL__
+{
+    return YES;
+}
 
 + (NSData *)bookmarkDataWithContentsOfURL:(NSURL *)bookmarkFileURL error:(NSError **)error
 {
