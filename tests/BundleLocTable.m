@@ -38,7 +38,10 @@ int main(void) {
         writePlist(@{@"CFBundleIdentifier": @"org.darlinghq.loctable-test", @"CFBundleDevelopmentRegion": @"en"},
                    [bundlePath stringByAppendingPathComponent:@"Contents/Info.plist"], NSPropertyListXMLFormat_v1_0);
         writePlist(@{@"LocProvenance": @{},
-                     @"en": @{@"GREETING": @"Hello", @"PLURAL": @{@"NSStringLocalizedFormatKey": @"%#@n@"}},
+                     @"en": @{@"GREETING": @"Hello", @"PLURAL": @{@"NSStringLocalizedFormatKey": @"%#@n@"},
+                              @"STYLES %lld": @{@"NSStringLocalizedFormatKey": @"%#@style@",
+                                                @"style": @{@"NSStringFormatSpecTypeKey": @"NSStringPluralRuleType", @"NSStringFormatValueTypeKey": @"lld",
+                                                            @"one": @"%lld style", @"other": @"%lld styles"}}},
                      @"de": @{@"GREETING": @"Hallo"}},
                    [resources stringByAppendingPathComponent:@"Localizable.loctable"], NSPropertyListBinaryFormat_v1_0);
         writePlist(@{@"en": @{@"SOURCE": @"loctable"}},
@@ -53,7 +56,10 @@ int main(void) {
         expect("preferred localization", [(NSString *)CFBundleCopyLocalizedString(bundle, CFSTR("GREETING"), NULL, NULL) autorelease], @"Hello");
         expect("explicit localization", [(NSString *)CFBundleCopyLocalizedStringForLocalization(bundle, CFSTR("GREETING"), NULL, NULL, CFSTR("de")) autorelease], @"Hallo");
         expect("missing key returns value", [(NSString *)CFBundleCopyLocalizedString(bundle, CFSTR("MISSING"), CFSTR("fallback"), NULL) autorelease], @"fallback");
-        expect("non-string entry returns key", [(NSString *)CFBundleCopyLocalizedString(bundle, CFSTR("PLURAL"), NULL, NULL) autorelease], @"PLURAL");
+        expect("plural entry returns its format", [(NSString *)CFBundleCopyLocalizedString(bundle, CFSTR("PLURAL"), NULL, NULL) autorelease], @"%#@n@");
+        NSString *styles = [[NSBundle bundleWithPath:bundlePath] localizedStringForKey:@"STYLES %lld" value:nil table:nil];
+        expect("plural entry, one", [NSString localizedStringWithFormat:styles, 1LL], @"1 style");
+        expect("plural entry, other", [NSString localizedStringWithFormat:styles, 4LL], @"4 styles");
         // QUIRK (see CFBundleCopyLocalizedStringTableForLocalization): .loctable wins over .strings.
         expect("quirk: .loctable takes precedence over .strings", [(NSString *)CFBundleCopyLocalizedString(bundle, CFSTR("SOURCE"), NULL, CFSTR("Other")) autorelease], @"loctable");
         expect("NSBundle lookup", [[NSBundle bundleWithPath:bundlePath] localizedStringForKey:@"GREETING" value:nil table:nil], @"Hello");
