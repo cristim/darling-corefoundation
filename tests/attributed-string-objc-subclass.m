@@ -51,6 +51,24 @@ int main(void) {
             CFAttributedStringReplaceAttributedString(string, CFRangeMake(0, 2), (CFAttributedStringRef)other);
             CHECK([[storage string] isEqual:@"newcdef"]);
             CHECK([(id)CFAttributedStringGetAttributes(string, 1, NULL) isEqual:@{ @"N": @"n" }]);
+
+            // Both copies keep the text and its attributes, and do not follow the original.
+            NSAttributedString *copy = [(id)CFAttributedStringCreateCopy(NULL, string) autorelease];
+            NSMutableAttributedString *mutable = [(id)CFAttributedStringCreateMutableCopy(NULL, 0, string) autorelease];
+            NSAttributedString *before = [[[NSAttributedString alloc] initWithAttributedString:storage] autorelease];
+            [storage replaceCharactersInRange:NSMakeRange(0, 7) withString:@"gone"];
+            for (NSAttributedString *each in @[ copy, mutable, before ]) {
+                CHECK([[each string] isEqual:@"newcdef"]);
+                CHECK([[each attributesAtIndex:1 effectiveRange:NULL] isEqual:@{ @"N": @"n" }]);
+                CHECK([[each attributesAtIndex:3 effectiveRange:NULL] isEqual:@{ @"M": @"z" }]);
+                CHECK([[each attributesAtIndex:6 effectiveRange:NULL] count] == 0);
+            }
+            CFAttributedStringReplaceString((CFMutableAttributedStringRef)mutable, CFRangeMake(0, 3), CFSTR("old "));
+            CHECK([[mutable string] isEqual:@"old cdef"]);
+
+            Storage *empty = [[[Storage alloc] initWithString:@""] autorelease];
+            CHECK([[(id)CFAttributedStringCreateCopy(NULL, (CFAttributedStringRef)empty) autorelease] length] == 0);
+            CHECK([[(id)CFAttributedStringCreateMutableCopy(NULL, 0, (CFAttributedStringRef)empty) autorelease] length] == 0);
         } @catch (NSException *exception) {
             printf("FAIL %s\n", [[exception reason] UTF8String]);
             failures++;

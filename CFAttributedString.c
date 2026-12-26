@@ -465,6 +465,12 @@ CFAttributedStringRef CFAttributedStringCreateWithSubstring(CFAllocatorRef alloc
 
 CFAttributedStringRef CFAttributedStringCreateCopy(CFAllocatorRef alloc, CFAttributedStringRef aStr)
 {
+    if (CF_IS_OBJC(__kCFAttributedStringTypeID, aStr))
+    {
+        CFIndex length = CFAttributedStringGetLength(aStr);
+        return length > 0 ? CFAttributedStringCreateWithSubstring(alloc, aStr, CFRangeMake(0, length)) :
+                            CFAttributedStringCreate(alloc, CFSTR(""), NULL);
+    }
     if (((CFAttributedStringRef)aStr)->_isMutable)
     {
         CFAttributedStringRef retVal = (CFAttributedStringRef)CFAttributedStringCreateMutableCopy(alloc, 0, aStr);
@@ -595,8 +601,16 @@ static void __CFAttributedStringMakeMutable(__CFAttributedString *ptr)
 
 CFMutableAttributedStringRef CFAttributedStringCreateMutableCopy(CFAllocatorRef alloc, CFIndex maxLength, CFAttributedStringRef aStr)
 {
-    CFMutableAttributedStringRef retVal = (CFMutableAttributedStringRef)CFAttributedStringCreate(alloc, CFAttributedStringGetString(aStr), NULL);
-    _CFRunArrayCopy((__CFAttributedString *)retVal, (__CFAttributedString *)aStr);
+    CFMutableAttributedStringRef retVal;
+    if (CF_IS_OBJC(__kCFAttributedStringTypeID, aStr))
+    {
+        retVal = (CFMutableAttributedStringRef)CFAttributedStringCreateCopy(alloc, aStr);
+    }
+    else
+    {
+        retVal = (CFMutableAttributedStringRef)CFAttributedStringCreate(alloc, CFAttributedStringGetString(aStr), NULL);
+        _CFRunArrayCopy((__CFAttributedString *)retVal, (__CFAttributedString *)aStr);
+    }
     __CFAttributedStringMakeMutable((__CFAttributedString *)retVal);
     return retVal;
 }
