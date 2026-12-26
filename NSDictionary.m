@@ -167,7 +167,7 @@ static CFComparisonResult __NSCompareValuesUsingSelector(CFIndex i1, CFIndex i2,
 
 @implementation NSDictionary
 // Declared in the header; the accessors are the methods of this class.
-@dynamic count, description;
+@dynamic count;
 
 + (id)allocWithZone:(NSZone *)zone
 {

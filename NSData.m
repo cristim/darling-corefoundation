@@ -15,6 +15,8 @@
 @end
 
 @implementation NSMutableData
+// Redeclared read-write in the header; setLength: is the accessor of the concrete classes.
+@dynamic length;
 @end
 
 CF_PRIVATE
