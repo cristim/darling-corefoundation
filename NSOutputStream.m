@@ -12,6 +12,8 @@
 #import "NSObjectInternal.h"
 
 @implementation NSOutputStream
+// Declared in the header; the accessors are the methods of this class.
+@dynamic hasSpaceAvailable;
 
 + (id)allocWithZone:(NSZone *)zone
 {

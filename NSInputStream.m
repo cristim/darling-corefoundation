@@ -12,6 +12,8 @@
 #import "NSObjectInternal.h"
 
 @implementation NSInputStream
+// Declared in the header; the accessors are the methods of this class.
+@dynamic hasBytesAvailable;
 
 + (id)allocWithZone:(NSZone *)zone
 {

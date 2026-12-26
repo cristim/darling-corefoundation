@@ -2840,6 +2840,8 @@ static void CFURLReturnError(CFErrorRef cfError, NSError **error)
 }
 
 @implementation NSURL
+// Declared in the header; the accessors are the methods of this class.
+@dynamic relativeString, baseURL, absoluteURL, scheme, resourceSpecifier, host, port, user, password, path, fragment, parameterString, query, relativePath, standardizedURL, filePathURL;
 
 @dynamic dataRepresentation; // implemented in Foundation's NSURL category, built on CFURLCreateData
 

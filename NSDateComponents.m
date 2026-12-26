@@ -39,6 +39,8 @@ typedef struct {
 enum { DayOfYearUnit = (1 << 16) };
 
 @implementation NSDateComponents
+// Declared in the header; the accessors are the methods of this class.
+@dynamic calendar, timeZone, era, year, month, day, hour, minute, second, nanosecond, weekday, weekdayOrdinal, quarter, weekOfMonth, weekOfYear, yearForWeekOfYear, leapMonth, date;
 
 + (id)allocWithZone:(NSZone *)zone
 {
@@ -354,7 +356,7 @@ enum { DayOfYearUnit = (1 << 16) };
     if (parts->calendar != calendar)
     {
         [parts->calendar release];
-        parts->calendar = [calendar retain];
+        parts->calendar = [calendar copy];
     }
 }
 
@@ -371,7 +373,7 @@ enum { DayOfYearUnit = (1 << 16) };
     if (parts->timeZone != timeZone)
     {
         [parts->timeZone release];
-        parts->timeZone = [timeZone retain];
+        parts->timeZone = [timeZone copy];
     }
 }
 

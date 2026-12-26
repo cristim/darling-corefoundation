@@ -10,6 +10,8 @@
 #import "CFPriv.h"
 
 @implementation NSData
+// Declared in the header; the accessors are the methods of this class.
+@dynamic length;
 @end
 
 @implementation NSMutableData
