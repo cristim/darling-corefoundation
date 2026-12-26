@@ -493,7 +493,7 @@ CFDictionaryRef CFAttributedStringGetAttributes(CFAttributedStringRef aStr, CFIn
 
 CFTypeRef CFAttributedStringGetAttribute(CFAttributedStringRef aStr, CFIndex loc, CFStringRef attrName, CFRange *effectiveRange)
 {
-    CF_OBJC_FUNCDISPATCHV(__kCFAttributedStringTypeID, id, (NSAttributedString *)aStr, attribute:attrName AtIndex:loc effectiveRange:effectiveRange);
+    CF_OBJC_FUNCDISPATCHV(__kCFAttributedStringTypeID, id, (NSAttributedString *)aStr, attribute:attrName atIndex:loc effectiveRange:effectiveRange);
     CFDictionaryRef dict = CFAttributedStringGetAttributes(aStr, loc, effectiveRange);
     return CFDictionaryGetValue(dict, attrName);
 }
@@ -717,13 +717,17 @@ CFMutableStringRef CFAttributedStringGetMutableString(CFMutableAttributedStringR
 
 void CFAttributedStringSetAttributes(CFMutableAttributedStringRef aStr, CFRange range, CFDictionaryRef replacement, Boolean clearOtherAttributes)
 {
+    if (clearOtherAttributes)
+    {
+        CF_OBJC_FUNCDISPATCHV(__kCFAttributedStringTypeID, void, (NSMutableAttributedString *)aStr, setAttributes:(NSDictionary *)replacement range:NSMakeRange(range.location, range.length));
+    }
     CF_OBJC_FUNCDISPATCHV(__kCFAttributedStringTypeID, void, (NSMutableAttributedString *)aStr, addAttributes:(NSDictionary *)replacement range:NSMakeRange(range.location, range.length));
     _CFRunArrayInsert((__CFAttributedString *)aStr, replacement, range, clearOtherAttributes, NULL);
 }
 
 void CFAttributedStringSetAttribute(CFMutableAttributedStringRef aStr, CFRange range, CFStringRef attrName, CFTypeRef value)
 {
-    CF_OBJC_FUNCDISPATCHV(__kCFAttributedStringTypeID, void, (NSAttributedString *)aStr, setAttribute:attrName value:value range:NSMakeRange(range.location, range.length));
+    CF_OBJC_FUNCDISPATCHV(__kCFAttributedStringTypeID, void, (NSMutableAttributedString *)aStr, addAttribute:attrName value:value range:NSMakeRange(range.location, range.length));
 
     CFDictionaryRef dict = CFDictionaryCreate(NULL, (const void **)&attrName, (const void **)&value, 1, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
     CFAttributedStringSetAttributes((__CFAttributedString *)aStr, range, dict, false);
@@ -738,7 +742,7 @@ void CFAttributedStringRemoveAttribute(CFMutableAttributedStringRef aStr, CFRang
 
 void CFAttributedStringReplaceAttributedString(CFMutableAttributedStringRef aStr, CFRange range, CFAttributedStringRef replacement)
 {
-    CF_OBJC_FUNCDISPATCHV(__kCFAttributedStringTypeID, void, (NSAttributedString *)aStr, replaceCharactersInRange:NSMakeRange(range.location, range.length) withAttributeString:replacement);
+    CF_OBJC_FUNCDISPATCHV(__kCFAttributedStringTypeID, void, (NSAttributedString *)aStr, replaceCharactersInRange:NSMakeRange(range.location, range.length) withAttributedString:replacement);
     
     // Replace string
     CFStringRef replaceString = CFAttributedStringGetString(replacement);
