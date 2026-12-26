@@ -46,6 +46,10 @@ int main(void) {
                    [resources stringByAppendingPathComponent:@"Localizable.loctable"], NSPropertyListBinaryFormat_v1_0);
         writePlist(@{@"en": @{@"SOURCE": @"loctable"}},
                    [resources stringByAppendingPathComponent:@"Other.loctable"], NSPropertyListBinaryFormat_v1_0);
+        writePlist(@{@"SOURCE": @{@"NSStringLocalizedFormatKey": @"stringsdict"}, @"ONLY": @{@"NSStringLocalizedFormatKey": @"stringsdict"}},
+                   [resources stringByAppendingPathComponent:@"en.lproj/Both.stringsdict"], NSPropertyListXMLFormat_v1_0);
+        writePlist(@{@"en": @{@"SOURCE": @"loctable", @"OTHER": @"loctable"}},
+                   [resources stringByAppendingPathComponent:@"Both.loctable"], NSPropertyListBinaryFormat_v1_0);
         [@"\"SOURCE\" = \"strings\";\n" writeToFile:[resources stringByAppendingPathComponent:@"en.lproj/Other.strings"]
                                            atomically:NO encoding:NSUTF8StringEncoding error:NULL];
 
@@ -62,6 +66,9 @@ int main(void) {
         expect("plural entry, other", [NSString localizedStringWithFormat:styles, 4LL], @"4 styles");
         // QUIRK (see CFBundleCopyLocalizedStringTableForLocalization): .loctable wins over .strings.
         expect("quirk: .loctable takes precedence over .strings", [(NSString *)CFBundleCopyLocalizedString(bundle, CFSTR("SOURCE"), NULL, CFSTR("Other")) autorelease], @"loctable");
+        expect(".stringsdict takes precedence over .loctable", [(NSString *)CFBundleCopyLocalizedString(bundle, CFSTR("SOURCE"), NULL, CFSTR("Both")) autorelease], @"stringsdict");
+        expect("entry only in the .stringsdict", [(NSString *)CFBundleCopyLocalizedString(bundle, CFSTR("ONLY"), NULL, CFSTR("Both")) autorelease], @"stringsdict");
+        expect(".loctable beside a .stringsdict", [(NSString *)CFBundleCopyLocalizedString(bundle, CFSTR("OTHER"), NULL, CFSTR("Both")) autorelease], @"loctable");
         expect("NSBundle lookup", [[NSBundle bundleWithPath:bundlePath] localizedStringForKey:@"GREETING" value:nil table:nil], @"Hello");
         expect("table loader, NULL name", [(NSDictionary *)CFBundleCopyLocalizedStringTableForLocalization(bundle, NULL, CFSTR("de")) autorelease][@"GREETING"], @"Hallo");
 

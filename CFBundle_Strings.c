@@ -129,8 +129,8 @@ static void _CFBundleMergeStringsDictEntry(const void *key, const void *value, v
 
 // The strings table of one localization (NULL: the bundle's language search list); never NULL, an empty dictionary stands for "no table".
 // A <table>.loctable is consulted before <table>.strings, and a NULL or empty table name means Localizable.
-// The entries of a <table>.stringsdict take precedence over the <table>.strings entries with the same key.
-// An entry of either file with an NSStringLocalizedFormatKey becomes a string with that format which carries the whole
+// The entries of a <table>.stringsdict take precedence over the entries of the other two with the same key (seen on macOS 26.7.3).
+// An entry of a .loctable or .stringsdict with an NSStringLocalizedFormatKey becomes a string with that format which carries the whole
 // entry, so that formatting it expands its %#@variable@ specifiers.
 // QUIRK: macOS prefers the .loctable entry over a <table>.strings file of the same name, and
 // returns an empty dictionary for a missing table. Neither is documented. Evidence: black-box
@@ -144,9 +144,10 @@ CF_EXPORT CFDictionaryRef CFBundleCopyLocalizedStringTableForLocalization(CFBund
         CFMutableDictionaryRef strings = CFDictionaryCreateMutable(CFGetAllocator(bundle), 0, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
         CFDictionaryApplyFunction(locTable, _CFBundleMergeStringsDictEntry, strings);
         CFRelease(locTable);
-        return strings;
+        stringTable = strings;
+    } else {
+        stringTable = _CFBundleCopyTableResource(bundle, tableName, _CFBundleStringTableType, localizationName);
     }
-    stringTable = _CFBundleCopyTableResource(bundle, tableName, _CFBundleStringTableType, localizationName);
 
     CFDictionaryRef stringsDict = _CFBundleCopyTableResource(bundle, tableName, _CFBundleStringDictTableType, localizationName);
     if (stringsDict) {
