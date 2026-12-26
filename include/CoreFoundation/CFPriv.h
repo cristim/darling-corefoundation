@@ -660,6 +660,8 @@ CF_EXPORT void _CFRunLoopSetWindowsMessageQueueHandler(CFRunLoopRef rl, CFString
 
 CF_EXPORT CFArrayRef CFDateFormatterCreateDateFormatsFromTemplates(CFAllocatorRef allocator, CFArrayRef tmplates, CFOptionFlags options, CFLocaleRef locale);
 
+CF_EXPORT CFStringRef _CFLocaleCopyNumberingSystemForLocaleIdentifier(CFStringRef localeIdentifier);
+
 #if (TARGET_OS_EMBEDDED || TARGET_OS_IPHONE)
 // Available for internal use on embedded
 CF_EXPORT CFNotificationCenterRef CFNotificationCenterGetDistributedCenter(void);
