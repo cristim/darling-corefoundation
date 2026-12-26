@@ -8,7 +8,11 @@
 #include <CoreFoundation/CFAttributedString.h>
 #include "CFRuntime.h"
 #include "CFInternal.h"
+#include "CFPriv.h"
 #include "macros.h"
+#include <limits.h>
+#include <stdlib.h>
+#include <unicode/ubidi.h>
 
 typedef struct
 {
@@ -786,4 +790,93 @@ void _CFAttributedStringSetMutable(CFAttributedStringRef aStr, Boolean isMutable
 Boolean _CFAttributedStringIsMutable(CFAttributedStringRef aStr)
 {
     return ((__CFAttributedString *)aStr)->_isMutable;
+}
+
+// The writing direction (0 to 3) that the text has at a place, or -1. macOS uses only the first of an array.
+static int8_t writingDirection(CFAttributedStringRef string, CFIndex location, CFRange range, CFRange *run)
+{
+    CFTypeRef value = CFAttributedStringGetAttributeAndLongestEffectiveRange(string, location, CFSTR("NSWritingDirection"), range, run);
+    int direction = -1;
+    if (value != NULL && CFGetTypeID(value) == CFArrayGetTypeID() && CFArrayGetCount(value) > 0)
+    {
+        CFTypeRef first = CFArrayGetValueAtIndex(value, 0);
+        if (CFGetTypeID(first) == CFNumberGetTypeID())
+        {
+            CFNumberGetValue(first, kCFNumberIntType, &direction);
+        }
+    }
+    return direction >= 0 && direction <= 3 ? direction : -1;
+}
+
+// Private on macOS. Measured there: writing directions act like the embedding and override controls of Unicode
+// around their text, the result says whether a level is odd, and directions get the level of each paragraph.
+// Test: tests/attributed-string-bidi-levels.m
+Boolean CFAttributedStringGetBidiLevelsAndResolvedDirections(CFAttributedStringRef string, CFRange range, int8_t baseDirection, uint8_t *bidiLevels, uint8_t *baseDirections)
+{
+    static const UniChar controls[] = {0x202A, 0x202B, 0x202D, 0x202E}; // LRE, RLE, LRO, RLO
+    static const UniChar popControl = 0x202C;
+
+    if (bidiLevels == NULL || range.length <= 0 || range.length > INT32_MAX / 3)
+    {
+        return false;
+    }
+
+    // The text with the controls, and where each of its characters is in there.
+    UniChar *text = malloc(3 * range.length * sizeof(UniChar));
+    int32_t *places = malloc(range.length * sizeof(int32_t));
+    UBiDi *bidi = ubidi_open();
+    if (text == NULL || places == NULL || bidi == NULL)
+    {
+        free(text);
+        free(places);
+        ubidi_close(bidi);
+        return false;
+    }
+    int32_t count = 0;
+    CFIndex end = range.location + range.length;
+    for (CFIndex location = range.location; location < end;)
+    {
+        CFRange run;
+        int8_t direction = writingDirection(string, location, range, &run);
+        CFIndex length = run.location + run.length - location;
+        if (direction >= 0)
+        {
+            text[count++] = controls[direction];
+        }
+        CFStringGetCharacters(CFAttributedStringGetString(string), CFRangeMake(location, length), text + count);
+        for (CFIndex i = 0; i < length; i++)
+        {
+            places[location - range.location + i] = count++;
+        }
+        if (direction >= 0)
+        {
+            text[count++] = popControl;
+        }
+        location += length;
+    }
+
+    UErrorCode status = U_ZERO_ERROR;
+    ubidi_setPara(bidi, text, count, baseDirection < 0 ? UBIDI_DEFAULT_LTR : (UBiDiLevel)baseDirection, NULL, &status);
+    const UBiDiLevel *levels = ubidi_getLevels(bidi, &status);
+    Boolean needsReordering = false;
+    int32_t paragraphEnd = 0;
+    UBiDiLevel paragraphLevel = 0;
+    for (CFIndex i = 0; U_SUCCESS(status) && i < range.length; i++)
+    {
+        bidiLevels[i] = levels[places[i]];
+        needsReordering |= bidiLevels[i] & 1;
+        if (baseDirections != NULL)
+        {
+            if (places[i] >= paragraphEnd)
+            {
+                ubidi_getParagraph(bidi, places[i], NULL, &paragraphEnd, &paragraphLevel, &status);
+            }
+            baseDirections[i] = paragraphLevel;
+        }
+    }
+
+    ubidi_close(bidi);
+    free(places);
+    free(text);
+    return needsReordering;
 }
