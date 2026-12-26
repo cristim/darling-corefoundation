@@ -412,6 +412,44 @@ enum { DayOfYearUnit = (1 << 16) };
     parts->leapMonth = leapMonth;
 }
 
+// Every component counts, and an unset one differs from 0. Observed on macOS 26.7.3. Test: tests/nsdatecomponents-equality.m
+- (BOOL)isEqual:(id)object
+{
+    if (object == self)
+    {
+        return YES;
+    }
+    if (![object isKindOfClass:[NSDateComponents class]])
+    {
+        return NO;
+    }
+    NSDateComponentParts *a = (NSDateComponentParts *)object_getIndexedIvars(self);
+    NSDateComponentParts *b = (NSDateComponentParts *)object_getIndexedIvars(object);
+    return a->era == b->era && a->year == b->year && a->month == b->month && a->dayOfMonth == b->dayOfMonth &&
+        a->hourOfDay == b->hourOfDay && a->minute == b->minute && a->second == b->second && a->nanosecond == b->nanosecond &&
+        a->weekOfYear == b->weekOfYear && a->weekOfMonth == b->weekOfMonth && a->yearWeekOfYear == b->yearWeekOfYear &&
+        a->weekday == b->weekday && a->quarter == b->quarter && a->weekdayOrdinal == b->weekdayOrdinal &&
+        a->dayOfYear == b->dayOfYear && a->leapMonth == b->leapMonth && a->repeatedDay == b->repeatedDay &&
+        (a->calendar == b->calendar || [a->calendar isEqual:b->calendar]) &&
+        (a->timeZone == b->timeZone || [a->timeZone isEqual:b->timeZone]);
+}
+
+- (NSUInteger)hash
+{
+    NSDateComponentParts *parts = (NSDateComponentParts *)object_getIndexedIvars(self);
+    NSInteger values[] = {
+        parts->era, parts->year, parts->month, parts->dayOfMonth, parts->hourOfDay, parts->minute, parts->second,
+        parts->nanosecond, parts->weekOfYear, parts->weekOfMonth, parts->yearWeekOfYear, parts->weekday, parts->quarter,
+        parts->weekdayOrdinal, parts->dayOfYear,
+    };
+    NSUInteger hash = [parts->calendar hash] * 31 + [parts->timeZone hash];
+    for (size_t i = 0; i < sizeof(values) / sizeof(values[0]); i++)
+    {
+        hash = hash * 31 + (NSUInteger)values[i];
+    }
+    return hash;
+}
+
 + (BOOL)supportsSecureCoding
 {
     return YES;
