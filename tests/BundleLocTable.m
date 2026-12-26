@@ -77,6 +77,20 @@ int main(void) {
         NSDictionary *nofr = [(NSDictionary *)CFBundleCopyLocalizedStringTableForLocalization(bundle, CFSTR("Localizable"), CFSTR("fr")) autorelease];
         expect("missing localization is an empty dictionary", [nofr isKindOfClass:[NSDictionary class]] && nofr.count == 0 ? @"empty" : @"other", @"empty");
 
+        // A .stringsdict that only has the development language, for a user who prefers one that the .loctable has.
+        NSString *regionPath = [root stringByAppendingPathComponent:@"Region.bundle"];
+        for (NSString *dir in @[@"", @"Contents", @"Contents/Resources", @"Contents/Resources/en.lproj", @"Contents/Resources/fr.lproj"])
+            if (mkdir([[regionPath stringByAppendingPathComponent:dir] fileSystemRepresentation], 0700) != 0) return 2;
+        writePlist(@{@"CFBundleIdentifier": @"org.darlinghq.loctable-region-test", @"CFBundleDevelopmentRegion": @"fr"},
+                   [regionPath stringByAppendingPathComponent:@"Contents/Info.plist"], NSPropertyListXMLFormat_v1_0);
+        writePlist(@{@"en": @{@"SOURCE": @"loctable en"}, @"fr": @{@"SOURCE": @"loctable fr"}},
+                   [regionPath stringByAppendingPathComponent:@"Contents/Resources/Both.loctable"], NSPropertyListBinaryFormat_v1_0);
+        writePlist(@{@"SOURCE": @{@"NSStringLocalizedFormatKey": @"stringsdict fr"}, @"ONLY": @{@"NSStringLocalizedFormatKey": @"stringsdict fr"}},
+                   [regionPath stringByAppendingPathComponent:@"Contents/Resources/fr.lproj/Both.stringsdict"], NSPropertyListXMLFormat_v1_0);
+        NSBundle *region = [NSBundle bundleWithPath:regionPath];
+        expect(".stringsdict in another language than the .loctable", [region localizedStringForKey:@"SOURCE" value:nil table:@"Both"], @"loctable en");
+        expect("entry only in that .stringsdict", [region localizedStringForKey:@"ONLY" value:nil table:@"Both"], @"ONLY");
+
         CFRelease(bundle);
         [[NSFileManager defaultManager] removeItemAtPath:root error:NULL];
     }

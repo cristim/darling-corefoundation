@@ -39,7 +39,8 @@
 #pragma mark Localized Strings
 
 // A <table>.loctable sits at the top of Resources and holds every localization's table, keyed by localization name.
-static CFDictionaryRef _CFBundleCopyLocTableStrings(CFBundleRef bundle, CFStringRef tableName, CFStringRef localizationName) {
+// *foundLocalization is set to the (retained) name of the returned one.
+static CFDictionaryRef _CFBundleCopyLocTableStrings(CFBundleRef bundle, CFStringRef tableName, CFStringRef localizationName, CFStringRef *foundLocalization) {
     CFURLRef url = CFBundleCopyResourceURL(bundle, tableName, CFSTR("loctable"), NULL);
     if (!url) return NULL;
     CFDataRef data = NULL;
@@ -62,8 +63,12 @@ static CFDictionaryRef _CFBundleCopyLocTableStrings(CFBundleRef bundle, CFString
     if (CFGetTypeID(locTable) == CFDictionaryGetTypeID()) {
         CFArrayRef languages = localizationName ? CFArrayCreate(kCFAllocatorSystemDefault, (const void **)&localizationName, 1, &kCFTypeArrayCallBacks) : _CFBundleCopyLanguageSearchListInBundle(bundle);
         for (CFIndex i = 0; !result && i < CFArrayGetCount(languages); i++) {
-            CFTypeRef table = CFDictionaryGetValue(locTable, CFArrayGetValueAtIndex(languages, i));
-            if (table && CFGetTypeID(table) == CFDictionaryGetTypeID()) result = (CFDictionaryRef)CFRetain(table);
+            CFStringRef language = (CFStringRef)CFArrayGetValueAtIndex(languages, i);
+            CFTypeRef table = CFDictionaryGetValue(locTable, language);
+            if (table && CFGetTypeID(table) == CFDictionaryGetTypeID()) {
+                result = (CFDictionaryRef)CFRetain(table);
+                *foundLocalization = (CFStringRef)CFRetain(language);
+            }
         }
         CFRelease(languages);
     }
@@ -139,17 +144,22 @@ static void _CFBundleMergeStringsDictEntry(const void *key, const void *value, v
 CF_EXPORT CFDictionaryRef CFBundleCopyLocalizedStringTableForLocalization(CFBundleRef bundle, CFStringRef tableName, CFStringRef localizationName) {
     CFDictionaryRef stringTable = NULL;
     if (!tableName || CFEqual(tableName, CFSTR(""))) tableName = _CFBundleDefaultStringTableName;
-    CFDictionaryRef locTable = _CFBundleCopyLocTableStrings(bundle, tableName, localizationName);
+    CFStringRef locTableLocalization = NULL;
+    CFDictionaryRef locTable = _CFBundleCopyLocTableStrings(bundle, tableName, localizationName, &locTableLocalization);
     if (locTable) {
         CFMutableDictionaryRef strings = CFDictionaryCreateMutable(CFGetAllocator(bundle), 0, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
         CFDictionaryApplyFunction(locTable, _CFBundleMergeStringsDictEntry, strings);
         CFRelease(locTable);
         stringTable = strings;
+        // Beside a .loctable, only a .stringsdict in the same language is used. macOS 26.7.3 does not use one that only has a
+        // less preferred language; one in a more preferred language (en_GB before en) or in Base.lproj was not measured.
+        localizationName = locTableLocalization;
     } else {
         stringTable = _CFBundleCopyTableResource(bundle, tableName, _CFBundleStringTableType, localizationName);
     }
 
     CFDictionaryRef stringsDict = _CFBundleCopyTableResource(bundle, tableName, _CFBundleStringDictTableType, localizationName);
+    if (locTableLocalization) CFRelease(locTableLocalization);
     if (stringsDict) {
         CFMutableDictionaryRef merged = stringTable
             ? CFDictionaryCreateMutableCopy(CFGetAllocator(bundle), 0, stringTable)
