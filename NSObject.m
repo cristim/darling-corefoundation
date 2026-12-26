@@ -322,7 +322,17 @@ static void NSUnrecognizedForwarding() { __asm__("int3"); }
 
 @implementation NSObject (__NSIsKinds)
 
+- (BOOL)isNSObject__
+{
+    return YES;
+}
+
 - (BOOL)isNSValue__
+{
+    return NO;
+}
+
+- (BOOL)isNSURL__
 {
     return NO;
 }
@@ -333,6 +343,11 @@ static void NSUnrecognizedForwarding() { __asm__("int3"); }
 }
 
 - (BOOL)isNSString__
+{
+    return NO;
+}
+
+- (BOOL)isNSCFConstantString__
 {
     return NO;
 }
@@ -373,3 +388,28 @@ static void NSUnrecognizedForwarding() { __asm__("int3"); }
 }
 
 @end
+
+// Other frameworks check the kind of an object with these functions. They ask the object itself.
+#define NS_IS_KIND(name) \
+    CF_EXPORT BOOL _NSIs##name(id object) \
+    { \
+        return [object is##name##__]; \
+    }
+
+NS_IS_KIND(NSObject)
+NS_IS_KIND(NSValue)
+NS_IS_KIND(NSNumber)
+NS_IS_KIND(NSString)
+NS_IS_KIND(NSCFConstantString)
+NS_IS_KIND(NSArray)
+NS_IS_KIND(NSDictionary)
+NS_IS_KIND(NSSet)
+NS_IS_KIND(NSOrderedSet)
+NS_IS_KIND(NSData)
+NS_IS_KIND(NSDate)
+NS_IS_KIND(NSURL)
+
+CF_EXPORT BOOL _NSIsNSAttributedString(id object)
+{
+    return [object isKindOfClass:objc_lookUpClass("NSAttributedString")];
+}
