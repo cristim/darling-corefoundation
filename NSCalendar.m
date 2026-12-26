@@ -68,6 +68,8 @@ SINGLETON_RR()
 @end
 
 @implementation NSCalendar
+// Declared in the header; the accessors are the methods of this class.
+@dynamic calendarIdentifier, locale, timeZone, firstWeekday, minimumDaysInFirstWeek, eraSymbols, longEraSymbols, monthSymbols, shortMonthSymbols, veryShortMonthSymbols, standaloneMonthSymbols, shortStandaloneMonthSymbols, veryShortStandaloneMonthSymbols, weekdaySymbols, shortWeekdaySymbols, veryShortWeekdaySymbols, standaloneWeekdaySymbols, shortStandaloneWeekdaySymbols, veryShortStandaloneWeekdaySymbols, quarterSymbols, shortQuarterSymbols, standaloneQuarterSymbols, shortStandaloneQuarterSymbols, AMSymbol, PMSymbol;
 
 + (id)allocWithZone:(NSZone *)zone
 {

@@ -124,6 +124,8 @@ static inline BOOL _rangeExceeds(NSRange range, NSUInteger count)
 }
 
 @implementation NSOrderedSet
+// Declared in the header; the accessors are the methods of this class.
+@dynamic count;
 
 + (id)allocWithZone:(NSZone *)zone
 {

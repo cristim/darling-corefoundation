@@ -60,6 +60,8 @@ static id *grow_object_buf(id *buf, id *stack_buf, NSUInteger count, NSUInteger 
 }
 
 @implementation NSSet
+// Declared in the header; the accessors are the methods of this class.
+@dynamic count;
 
 + (id)allocWithZone:(NSZone *)zone
 {

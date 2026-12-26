@@ -67,6 +67,8 @@ NSString *const NSInternalInconsistencyException = @"NSInternalInconsistencyExce
 NSString *const NSMallocException = @"NSMallocException";
 
 @implementation NSException
+// Declared in the header; the accessors are the methods of this class.
+@dynamic name, reason, userInfo, callStackReturnAddresses, callStackSymbols;
 
 - (instancetype) init {
     [self release]; // initWithName:reason:userInfo: is the only acceptable init method

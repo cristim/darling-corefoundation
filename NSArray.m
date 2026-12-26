@@ -149,6 +149,8 @@ static NSArray *__NSArraySortedFromRange(NSArray *array, NSRange range, NSUInteg
 @end
 
 @implementation NSArray
+// Declared in the header; the accessors are the methods of this class.
+@dynamic count;
 
 + (id)allocWithZone:(NSZone *)zone
 {

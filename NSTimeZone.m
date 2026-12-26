@@ -12,6 +12,8 @@
 NSNotificationName const NSSystemTimeZoneDidChangeNotification = @"kCFTimeZoneSystemTimeZoneDidChangeNotification";
 
 @implementation NSTimeZone
+// Declared in the header; the accessors are the methods of this class.
+@dynamic name, data;
 
 + (id)allocWithZone:(NSZone *)zone
 {

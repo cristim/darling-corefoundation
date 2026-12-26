@@ -25,6 +25,8 @@ NSString *const NSStreamDataWrittenToMemoryStreamKey = @"kCFStreamPropertyDataWr
 NSString *const NSStreamFileCurrentOffsetKey = @"kCFStreamPropertyFileCurrentOffset";
 
 @implementation NSStream
+// Declared in the header; the accessors are the methods of this class.
+@dynamic delegate, streamStatus, streamError;
 
 - (void)open
 {

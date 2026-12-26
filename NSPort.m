@@ -1,6 +1,8 @@
 #import <Foundation/NSPort.h>
 
 @implementation NSPort
+// Declared in the header; the accessors are the methods of this class.
+@dynamic valid, reservedSpaceLength;
 // the actual methods are in Foundation, in a category
 @dynamic delegate;
 @end

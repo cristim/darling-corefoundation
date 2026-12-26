@@ -146,6 +146,8 @@ static NSCache *_loadLiveCache(void *observer)
 @end
 
 @implementation NSCache
+// Declared in the header; the accessors are the methods of this class.
+@dynamic name, delegate, totalCostLimit, countLimit, evictsObjectsWithDiscardedContent;
 
 static inline void _addCost(NSCache *self, _NSCacheLRU *lru, NSUInteger cost)
 {
