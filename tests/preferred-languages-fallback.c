@@ -1,3 +1,4 @@
+// CFLAGS: -framework CoreFoundation
 // Copyright (C) 2026 Lubos Dolezel
 //
 // Regression test: with no AppleLanguages preference CFLocaleCopyPreferredLanguages returns one language instead of an

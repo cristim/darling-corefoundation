@@ -1,3 +1,4 @@
+// CFLAGS: -framework CoreFoundation -framework Foundation
 // Copyright (C) 2026 Lubos Dolezel
 //
 // A preference set with CFPreferencesSetAppValue(), CFPreferencesSetMultiple() or -[NSUserDefaults setObject:forKey:]

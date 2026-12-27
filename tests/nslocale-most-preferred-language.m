@@ -1,3 +1,4 @@
+// CFLAGS: -framework CoreFoundation -framework Foundation
 // Copyright (C) 2026 cristim and Lubos Dolezel
 //
 // +[NSLocale mostPreferredLanguageOf:withPreferredLanguages:forUsage:options:] (a private selector; see the QUIRK
