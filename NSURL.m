@@ -1754,9 +1754,10 @@ static Boolean CFURLCopyCachedResourceValue(CFURLRef url, CFStringRef key, CFTyp
     // The nested dictionary of temporary values is internal: never reported as a key of its own.
     Boolean cached = !CFEqual(key, CFURLTemporaryValuesKey) && CFDictionaryContainsKey(info, key);
     CFTypeRef cachedValue = cached ? (CFTypeRef)CFDictionaryGetValue(info, key) : NULL;
-    if (!cached && !CFEqual(key, CFURLTemporaryValuesKey))
+    if (cachedValue == NULL && !CFEqual(key, CFURLTemporaryValuesKey))
     {
         // A value set with CFURLSetTemporaryResourcePropertyForKey counts as cached (CFURLPriv.h: never causes I/O).
+        // An earlier read may have recorded that the key has no value.
         CFMutableDictionaryRef temporary = (CFMutableDictionaryRef)CFDictionaryGetValue(info, CFURLTemporaryValuesKey);
         if (temporary != NULL && CFDictionaryContainsKey(temporary, key))
         {
@@ -1852,6 +1853,15 @@ void CFURLClearResourcePropertyCacheForKey(CFURLRef url, CFStringRef key)
 void CFURLSetTemporaryResourcePropertyForKey(CFURLRef url, CFStringRef key, CFTypeRef propertyValue)
 {
     CFURLSetTemporaryResourceValue(url, key, propertyValue);
+}
+
+// The value set for _kCFURLPromisePhysicalURLKey, whatever its type; NULL without one and for a URL that is not a file URL
+// (observed on macOS 26.7.3). The caller releases it. Test: tests/url-promise-physical-url.c
+CFURLRef _CFURLPromiseCopyPhysicalURL(CFURLRef url)
+{
+    CFTypeRef value = NULL;
+    CFURLCopyResourcePropertyForKey(url, _kCFURLPromisePhysicalURLKey, &value, NULL);
+    return (CFURLRef)value;
 }
 
 // There is no sandbox to grant access in; same answer as -[NSURL startAccessingSecurityScopedResource].

@@ -2303,6 +2303,34 @@ CF_INLINE bool _CFCanUseLocale(CFLocaleRef locale) {
 #define HANGUL_SYLLABLE_END (0xD7AF)
 
 
+// QUIRK: comparing and searching do not treat U+200D ZERO WIDTH JOINER as extending the character before it, although
+// Unicode gives it that property, and do treat the emoji skin tone modifiers U+1F3FB..U+1F3FF as extending. "a" is found
+// in "a\u200D" and not alone in "a\U0001F3FD" when diacritics are ignored; the joiner is not reordered with combining
+// marks, and after it a match ends freely unless a virama precedes it. Black-box observation of CFStringFind and
+// CFStringCompare on macOS 10.14.4 (tier 2); 26.7.3 agrees for most scripts. Test: tests/cfstring-find-joiner.c.
+static bool __CFStringExtendsCharacter(UTF32Char character, const uint8_t *nonBaseBitmap) {
+    if ((character >= 0x1F3FB) && (character <= 0x1F3FF)) return true;
+    return (character != ZERO_WIDTH_JOINER) && CFUniCharIsMemberOfBitmap(character, nonBaseBitmap);
+}
+
+/* Whether canonical equivalence can make this character match a different one: it has a decomposition (Hangul syllables
+   have theirs by rule), it takes part in a sequence that has one, or it is half of a surrogate pair. */
+static bool __CFStringCharacterMayHaveEquivalent(UTF32Char character, const uint8_t *decompBMP, const uint8_t *graphemeBMP) {
+    if (character < 0x00C0) return false;
+    if ((character >= 0xAC00) && (character <= 0xDFFF)) return true;
+    if (character > 0xFFFF) return true;
+    return CFUniCharIsMemberOfBitmap(character, decompBMP) || CFUniCharIsMemberOfBitmap(character, graphemeBMP);
+}
+
+// Whether the joiner at this index still ties the character after it to what comes before: it does not by itself (see
+// above), only between two joiners and behind a virama or the combining grapheme joiner.
+static bool __CFStringJoinerHolds(UTF32Char next, CFStringInlineBuffer *buffer, CFIndex index, const uint8_t *combClassBMP) {
+    if (next == ZERO_WIDTH_JOINER) return true;
+    if (index < 1) return false;
+    UniChar before = CFStringGetCharacterFromInlineBuffer(buffer, index - 1);
+    return (before == COMBINING_GRAPHEME_JOINER) || (CFUniCharGetCombiningPropertyForCharacter(before, combClassBMP) == 9);
+}
+
 // Returns the length of characters filled into outCharacters. If no change, returns 0. maxBufLen shoule be at least 8
 static CFIndex __CFStringFoldCharacterClusterAtIndex(UTF32Char character, CFStringInlineBuffer *buffer, CFIndex index, CFOptionFlags flags, const uint8_t *langCode, UTF32Char *outCharacters, CFIndex maxBufferLength, CFIndex *consumedLength) {
     CFIndex filledLength = 0, currentIndex = index;
@@ -2447,7 +2475,7 @@ static CFIndex __CFStringFoldCharacterClusterAtIndex(UTF32Char character, CFStri
                         decompBitmap = decompBMP;
                     }
                     
-                    if (CFUniCharIsMemberOfBitmap(nonBaseCharacter, nonBaseBitmap)) {
+                    if (__CFStringExtendsCharacter(nonBaseCharacter, nonBaseBitmap)) {
                         filledLength = 1; // For the base character
                         
                         if ((0 == (flags & kCFCompareDiacriticInsensitive)) || (nonBaseCharacter > 0x050F)) {
@@ -2477,7 +2505,7 @@ static CFIndex __CFStringFoldCharacterClusterAtIndex(UTF32Char character, CFStri
                 }
                 if (isTurkikCapitalI) {
                     isTurkikCapitalI = false;
-                } else if (CFUniCharIsMemberOfBitmap(character, nonBaseBitmap)) {
+                } else if (__CFStringExtendsCharacter(character, nonBaseBitmap)) {
                     if (doFill) {
                         if (CFUniCharIsMemberOfBitmap(character, decompBitmap)) {
                             CFIndex currentLength = CFUniCharDecomposeCharacter(character, &(outCharacters[filledLength]), maxBufferLength - filledLength);
@@ -2578,15 +2606,8 @@ CFComparisonResult CFStringCompareWithOptionsAndLocale(CFStringRef string, CFStr
         if ((NULL != str1Bytes) && (NULL != str2Bytes)) {
             compareOptions &= ~kCFCompareNonliteral; // remove non-literal
 
-            if ((kCFStringEncodingASCII == eightBitEncoding) && (false == forceOrdering)) {
-                if (caseInsensitive) {
-                    int cmpResult = strncasecmp_l((const char *)str1Bytes + rangeToCompare.location, (const char *)str2Bytes, __CFMin(rangeToCompare.length, str2Len), NULL);
-                    
-                    if (0 == cmpResult) cmpResult = rangeToCompare.length - str2Len;
-                    
-                    return ((0 == cmpResult) ? kCFCompareEqualTo : ((cmpResult < 0) ? kCFCompareLessThan : kCFCompareGreaterThan));
-                }
-            } else if (caseInsensitive || diacriticsInsensitive) {
+            // Not strncasecmp: it stops at a 0 byte, which a CFString may contain.
+            if (caseInsensitive || diacriticsInsensitive) {
                 CFIndex limitLength = __CFMin(rangeToCompare.length, str2Len);
 
                 str1Bytes += rangeToCompare.location;
@@ -2775,11 +2796,11 @@ CFComparisonResult CFStringCompareWithOptionsAndLocale(CFStringRef string, CFStr
                 bool str1Skip = false;
                 bool str2Skip = false;
                 
-                if ((0 == strBuf1Len) && CFUniCharIsMemberOfBitmap(str1Char, ((str1Char < 0x10000) ? graphemeBMP : CFUniCharGetBitmapPtrForPlane(kCFUniCharGraphemeExtendCharacterSet, (str1Char >> 16))))) {
+                if ((0 == strBuf1Len) && __CFStringExtendsCharacter(str1Char, ((str1Char < 0x10000) ? graphemeBMP : CFUniCharGetBitmapPtrForPlane(kCFUniCharGraphemeExtendCharacterSet, (str1Char >> 16))))) {
                     str1Char = str2Char;
                     str1Skip = true;
                 }
-                if ((0 == strBuf2Len) && CFUniCharIsMemberOfBitmap(str2Char, ((str2Char < 0x10000) ? graphemeBMP : CFUniCharGetBitmapPtrForPlane(kCFUniCharGraphemeExtendCharacterSet, (str2Char >> 16))))) {
+                if ((0 == strBuf2Len) && __CFStringExtendsCharacter(str2Char, ((str2Char < 0x10000) ? graphemeBMP : CFUniCharGetBitmapPtrForPlane(kCFUniCharGraphemeExtendCharacterSet, (str2Char >> 16))))) {
                     str2Char = str1Char;
                     str2Skip = true;
                 }
@@ -2856,7 +2877,7 @@ CFComparisonResult CFStringCompareWithOptionsAndLocale(CFStringRef string, CFStr
 
             if (CFUniCharIsSurrogateHighCharacter(str1Char) && CFUniCharIsSurrogateLowCharacter((otherChar = CFStringGetCharacterFromInlineBuffer(&inlineBuf1, str1Index + 1)))) str1Char = CFUniCharGetLongCharacterForSurrogatePair(str1Char, otherChar);
 
-            if ((!diacriticsInsensitive || !CFUniCharIsMemberOfBitmap(str1Char, ((str1Char < 0x10000) ? graphemeBMP : CFUniCharGetBitmapPtrForPlane(kCFUniCharGraphemeExtendCharacterSet, (str1Char >> 16))))) && ((NULL == ignoredChars) || !CFCharacterSetInlineBufferIsLongCharacterMember(ignoredChars, str1Char))) break;
+            if ((!diacriticsInsensitive || !__CFStringExtendsCharacter(str1Char, ((str1Char < 0x10000) ? graphemeBMP : CFUniCharGetBitmapPtrForPlane(kCFUniCharGraphemeExtendCharacterSet, (str1Char >> 16))))) && ((NULL == ignoredChars) || !CFCharacterSetInlineBufferIsLongCharacterMember(ignoredChars, str1Char))) break;
 
             str1Index += ((str1Char < 0x10000) ? 1 : 2);
         }
@@ -2867,7 +2888,7 @@ CFComparisonResult CFStringCompareWithOptionsAndLocale(CFStringRef string, CFStr
                 
             if (CFUniCharIsSurrogateHighCharacter(str2Char) && CFUniCharIsSurrogateLowCharacter((otherChar = CFStringGetCharacterFromInlineBuffer(&inlineBuf2, str2Index + 1)))) str2Char = CFUniCharGetLongCharacterForSurrogatePair(str2Char, otherChar);
 
-            if ((!diacriticsInsensitive || !CFUniCharIsMemberOfBitmap(str2Char, ((str2Char < 0x10000) ? graphemeBMP : CFUniCharGetBitmapPtrForPlane(kCFUniCharGraphemeExtendCharacterSet, (str2Char >> 16))))) && ((NULL == ignoredChars) || !CFCharacterSetInlineBufferIsLongCharacterMember(ignoredChars, str2Char))) break;
+            if ((!diacriticsInsensitive || !__CFStringExtendsCharacter(str2Char, ((str2Char < 0x10000) ? graphemeBMP : CFUniCharGetBitmapPtrForPlane(kCFUniCharGraphemeExtendCharacterSet, (str2Char >> 16))))) && ((NULL == ignoredChars) || !CFCharacterSetInlineBufferIsLongCharacterMember(ignoredChars, str2Char))) break;
 
             str2Index += ((str2Char < 0x10000) ? 1 : 2);
         }
@@ -3074,8 +3095,23 @@ Boolean CFStringFindWithOptionsAndLocale(CFStringRef string, CFStringRef stringT
             bool diacriticsInsensitive = ((compareOptions & kCFCompareDiacriticInsensitive) ? true : false);
             const uint8_t *graphemeBMP = CFUniCharGetBitmapPtrForPlane(kCFUniCharGraphemeExtendCharacterSet, 0);
             const uint8_t *combClassBMP = (const uint8_t *)CFUniCharGetUnicodePropertyDataForPlane(kCFUniCharCombiningProperty, 0);
+            const uint8_t *decompBMP = CFUniCharGetBitmapPtrForPlane(kCFUniCharCanonicalDecomposableCharacterSet, 0);
+            bool canonicalOnly = (NULL == ignoredChars) && !(compareOptions & (kCFCompareCaseInsensitive|kCFCompareDiacriticInsensitive|kCFCompareWidthInsensitive));
+
+            // The same test at the start of an attempt, so that most positions are passed over without setting one up.
+            UniChar first = CFStringGetCharacterFromInlineBuffer(&inlineBuf2, 0);
+            bool skipByFirst = canonicalOnly && !__CFStringCharacterMayHaveEquivalent(first, decompBMP, graphemeBMP);
 
             while (1) {
+                if (skipByFirst) {
+                    UniChar character = CFStringGetCharacterFromInlineBuffer(&inlineBuf1, fromLoc);
+                    if ((character != first) && !__CFStringCharacterMayHaveEquivalent(character, decompBMP, graphemeBMP)) {
+                        if (fromLoc == toLoc) break;
+                        fromLoc += delta;
+                        continue;
+                    }
+                }
+
                 str1Index = fromLoc;
                 str2Index = 0;
 
@@ -3097,8 +3133,14 @@ Boolean CFStringFindWithOptionsAndLocale(CFStringRef string, CFStringRef stringT
                         str2Char = strBuf2[strBuf2Index++];
                     }
 
+                    // Past the range the buffer reads as 0, which must not satisfy a 0 in stringToFind.
+                    if ((0 == strBuf1Len) && (str1Index >= maxStr1Index) && (0 == str2Char)) break;
+
                     if (str1Char != str2Char) {
                         if ((str1Char < 0x80) && (str2Char < 0x80) && (NULL == ignoredChars) && ((NULL == langCode) || !caseInsensitive)) break;
+
+                        // Two characters that canonical equivalence cannot reconcile end the attempt here, without folding.
+                        if (canonicalOnly && (0 == strBuf1Len) && (0 == strBuf2Len) && !__CFStringCharacterMayHaveEquivalent(str1Char, decompBMP, graphemeBMP) && !__CFStringCharacterMayHaveEquivalent(str2Char, decompBMP, graphemeBMP)) break;
 
                         if (CFUniCharIsSurrogateHighCharacter(str1Char) && CFUniCharIsSurrogateLowCharacter((otherChar = CFStringGetCharacterFromInlineBuffer(&inlineBuf1, str1Index + 1)))) {
                             str1Char = CFUniCharGetLongCharacterForSurrogatePair(str1Char, otherChar);
@@ -3129,11 +3171,11 @@ Boolean CFStringFindWithOptionsAndLocale(CFStringRef string, CFStringRef stringT
                             bool str1Skip = false;
                             bool str2Skip = false;
 
-                            if ((0 == strBuf1Len) && CFUniCharIsMemberOfBitmap(str1Char, ((str1Char < 0x10000) ? graphemeBMP : CFUniCharGetBitmapPtrForPlane(kCFUniCharGraphemeExtendCharacterSet, (str1Char >> 16))))) {
+                            if ((0 == strBuf1Len) && __CFStringExtendsCharacter(str1Char, ((str1Char < 0x10000) ? graphemeBMP : CFUniCharGetBitmapPtrForPlane(kCFUniCharGraphemeExtendCharacterSet, (str1Char >> 16))))) {
                                 str1Char = str2Char;
                                 str1Skip = true;
                             }
-                            if ((0 == strBuf2Len) && CFUniCharIsMemberOfBitmap(str2Char, ((str2Char < 0x10000) ? graphemeBMP : CFUniCharGetBitmapPtrForPlane(kCFUniCharGraphemeExtendCharacterSet, (str2Char >> 16))))) {
+                            if ((0 == strBuf2Len) && __CFStringExtendsCharacter(str2Char, ((str2Char < 0x10000) ? graphemeBMP : CFUniCharGetBitmapPtrForPlane(kCFUniCharGraphemeExtendCharacterSet, (str2Char >> 16))))) {
                                 str2Char = str1Char;
                                 str2Skip = true;
                             }
@@ -3197,7 +3239,7 @@ Boolean CFStringFindWithOptionsAndLocale(CFStringRef string, CFStringRef stringT
 
                         if (diacriticsInsensitive && (strBuf1[0] < 0x0510)) {
                             while (strBuf1Index < strBuf1Len) {
-                                if (!CFUniCharIsMemberOfBitmap(strBuf1[strBuf1Index], ((strBuf1[strBuf1Index] < 0x10000) ? graphemeBMP : CFUniCharGetBitmapPtrForPlane(kCFUniCharCanonicalDecomposableCharacterSet, (strBuf1[strBuf1Index] >> 16))))) break;
+                                if (!__CFStringExtendsCharacter(strBuf1[strBuf1Index], ((strBuf1[strBuf1Index] < 0x10000) ? graphemeBMP : CFUniCharGetBitmapPtrForPlane(kCFUniCharCanonicalDecomposableCharacterSet, (strBuf1[strBuf1Index] >> 16))))) break;
                                 ++strBuf1Index;
                             }
 
@@ -3220,17 +3262,17 @@ Boolean CFStringFindWithOptionsAndLocale(CFStringRef string, CFStringRef stringT
                             nonBaseBitmap = graphemeBMP;
                         }
 
-                        if (CFUniCharIsMemberOfBitmap(str1Char, nonBaseBitmap)) {
+                        if (__CFStringExtendsCharacter(str1Char, nonBaseBitmap)) {
                             if (diacriticsInsensitive) {
                                 if (str1Char < 0x10000) {
                                     CFIndex index = str1Index;
 
                                     do {
                                         str1Char = CFStringGetCharacterFromInlineBuffer(&inlineBuf1, --index);
-                                    } while (CFUniCharIsMemberOfBitmap(str1Char, graphemeBMP), (rangeToSearch.location < index));
+                                    } while (__CFStringExtendsCharacter(str1Char, graphemeBMP), (rangeToSearch.location < index));
 
                                     if (str1Char < 0x0510) {
-                                        while (++str1Index < maxStr1Index) if (!CFUniCharIsMemberOfBitmap(CFStringGetCharacterFromInlineBuffer(&inlineBuf1, str1Index), graphemeBMP)) break;
+                                        while (++str1Index < maxStr1Index) if (!__CFStringExtendsCharacter(CFStringGetCharacterFromInlineBuffer(&inlineBuf1, str1Index), graphemeBMP)) break;
                                     }
                                 }
                             } else {
@@ -3240,7 +3282,7 @@ Boolean CFStringFindWithOptionsAndLocale(CFStringRef string, CFStringRef stringT
                             otherChar = CFStringGetCharacterFromInlineBuffer(&inlineBuf1, str1Index - 1);
                             
                             // this is assuming viramas are only in BMP ???
-                            if ((str1Char == COMBINING_GRAPHEME_JOINER) || (otherChar == COMBINING_GRAPHEME_JOINER) || (otherChar == ZERO_WIDTH_JOINER) || ((otherChar >= HANGUL_CHOSEONG_START) && (otherChar <= HANGUL_JONGSEONG_END)) || (CFUniCharGetCombiningPropertyForCharacter(otherChar, combClassBMP) == 9)) {
+                            if ((str1Char == COMBINING_GRAPHEME_JOINER) || (otherChar == COMBINING_GRAPHEME_JOINER) || ((otherChar == ZERO_WIDTH_JOINER) && __CFStringJoinerHolds(str1Char, &inlineBuf1, str1Index - 1, combClassBMP)) || ((otherChar >= HANGUL_CHOSEONG_START) && (otherChar <= HANGUL_JONGSEONG_END)) || (CFUniCharGetCombiningPropertyForCharacter(otherChar, combClassBMP) == 9)) {
                                 CFRange clusterRange = CFStringGetRangeOfCharacterClusterAtIndex(string, str1Index - 1, kCFStringGraphemeCluster);
                                 
                                 if (str1Index < (clusterRange.location + clusterRange.length)) match = false;
