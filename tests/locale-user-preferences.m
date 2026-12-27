@@ -1,3 +1,4 @@
+// CFLAGS: -framework CoreFoundation -framework Foundation
 // Copyright (C) 2026 Lubos Dolezel
 //
 // The current locale follows the user's preferences, as on macOS: AppleICUForce24HourTime (the 24-hour clock),

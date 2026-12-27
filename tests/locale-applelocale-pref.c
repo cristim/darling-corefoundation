@@ -1,3 +1,4 @@
+// CFLAGS: -framework CoreFoundation
 // Copyright (C) 2026 Lubos Dolezel
 // Build against the candidate CoreFoundation and run under Darling; see locale-applelocale-pref.md.
 #include <CoreFoundation/CoreFoundation.h>
