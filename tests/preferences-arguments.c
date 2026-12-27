@@ -1,3 +1,4 @@
+// CFLAGS: -framework CoreFoundation
 // Command-line arguments win over every other preference and are found for every application name. On macOS 26.7.3
 // CoreFoundation finds the arguments itself, so the test starts itself again with one; in Darling, Foundation hands them over.
 // Prints PASS, or the failures with a non-zero exit status.
