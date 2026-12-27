@@ -1,3 +1,4 @@
+// CFLAGS: -framework CoreFoundation
 // Copyright (C) 2026 Lubos Dolezel
 //
 // CFStringTransform: the range argument is optional (NULL transforms the whole string);
