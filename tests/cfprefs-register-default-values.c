@@ -1,3 +1,4 @@
+// CFLAGS: -framework CoreFoundation
 // Copyright (C) 2026 Lubos Dolezel
 //
 // Guest test (quirk): _CFXPreferencesRegisterDefaultValues. See cfprefs-register-default-values.md.

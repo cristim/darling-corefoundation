@@ -1,3 +1,4 @@
+// CFLAGS: -framework CoreFoundation
 // Copyright (C) 2026 Lubos Dolezel
 //
 // Guest test (quirk): _CFPrefsSetReadOnly. Observed on macOS 26.7.3 (x86_64)

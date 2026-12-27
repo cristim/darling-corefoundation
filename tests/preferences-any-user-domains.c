@@ -1,3 +1,4 @@
+// CFLAGS: -framework CoreFoundation
 // Copyright (C) 2026 Lubos Dolezel
 // The any-user preference domains live in /Library/Preferences whichever host is named.
 // See preferences-any-user-domains.md.

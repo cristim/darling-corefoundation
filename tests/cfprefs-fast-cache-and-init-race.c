@@ -1,3 +1,4 @@
+// CFLAGS: -framework CoreFoundation
 /*
  * Guest test for CFPreferences fast domain cache and concurrent
  * _CFStandardApplicationPreferences initialization.
